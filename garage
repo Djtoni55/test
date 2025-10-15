@@ -1,0 +1,46 @@
+input:
+   garage_switch:
+     name: Garagentor-Schalter
+     description: Das Relais oder der Schalter (z. B. Shelly Plus 1), das das Garagentor betätigt.
+     selector:
+       entity:
+         domain: switch
+
+   distance_threshold:
+     name: Entfernung zur Home-Zone (in Metern)
+     description: Abstand, bei dem das Tor geöffnet werden soll.
+     default: 100
+     selector:
+       number:
+         min: 50
+         max: 500
+         step: 10
+         unit_of_measurement: "m"
+
+trigger:
+ - platform: state
+   entity_id: device_tracker.daniel_location_tracker
+
+variables:
+ current_distance: "{{ distance('zone.home', 'device_tracker.daniel_location_tracker') * 1000 }}"
+ previous_distance: "{{ distance('zone.home', trigger.from_state.entity_id) * 1000 if trigger.from_state else 999999 }}"
+
+condition:
+ # Nur wenn die Entfernung kleiner als der Threshold ist (z. B. 100 m)
+ - condition: template
+   value_template: "{{ current_distance < distance_threshold }}"
+ # Nur wenn sich das Gerät auf die Home-Zone ZUBEWEGT (nicht entfernt)
+ - condition: template
+   value_template: "{{ current_distance < previous_distance }}"
+ # Nur tagsüber
+ - condition: time
+   after: "06:00:00"
+   before: "22:00:00"
+
+action:
+ # Garagentor-Schalter aktivieren
+ - service: switch.turn_on
+   target:
+     entity_id: !input garage_switch
+
+mode: single
